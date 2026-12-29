@@ -224,7 +224,13 @@ async function sync() {
     if (!state.employees.length || state.preview) {
       const result = await request('/api/employees?details=1');
       const { employees, preview = '' } = Array.isArray(result) ? { employees: result } : result;
-      if (preview && preview === state.preview) return;
+      if (preview) {
+        $('sync').className = '';
+        $('sync').textContent = '示例名单';
+        $('rosterNotice').hidden = false;
+        $('rosterNotice').textContent = '仅供预览，当前为示例名单。' + preview + '。';
+        if (preview === state.preview) return;
+      }
       state.preview = preview;
       state.employees = employees;
       state.person = null;
@@ -235,8 +241,6 @@ async function sync() {
         if (Object.hasOwn(divisionAliases, key)) person.division = divisionAliases[key];
       }
       renderDirectory();
-      $('rosterNotice').hidden = !preview;
-      $('rosterNotice').textContent = preview ? '仅供预览，当前为示例名单。' + preview + '。' : '';
       $('rosterCount').textContent =
         unique(state.employees.map((p) => p.division)).length +
         ' 个部门 · ' +
@@ -244,12 +248,11 @@ async function sync() {
         ' 个小组';
       phase('idle');
       if (preview) {
-        $('sync').className = '';
-        $('sync').textContent = '示例名单';
         $('attendanceTotal').textContent = employees.length;
         $('attendance').setAttribute('aria-valuetext', '示例名单，签到未开放');
         return;
       }
+      $('rosterNotice').hidden = true;
     }
     const rows = await request('/api/checkins');
     if (rows.length !== state.checkins.length || rows.at(-1)?.id !== state.checkins.at(-1)?.id) {
