@@ -28,18 +28,23 @@ async function backup() {
     if (remote) {
       const blob = await remote.read(file);
       if (!blob && file === 'employees.md') return fs.readFileSync('employees.md');
+      if (!blob && file === 'data/checkins.json') return null;
       if (!blob) throw new Error(`Missing ${file}`);
       return blob.data;
     }
+    if (file === 'data/checkins.json' && !fs.existsSync(file)) return null;
     return fs.readFileSync(file === 'employees.md' ? roster.rosterPath() : file);
   };
   const people = await read('employees.md');
-  const records = await read('data/checkins.json');
+  const index = await read('data/checkins.json');
+  const records = index ?? Buffer.from('[]');
   const rows = JSON.parse(records);
+  if (!Array.isArray(rows)) throw new Error('Invalid check-in index');
   const recipient = fs.readFileSync(new URL('./recipient.txt', import.meta.url), 'utf8').trim();
   const version = digest(Buffer.concat([Buffer.from(recipient), people, records]));
   const summaryPath = path.join(snapshot, 'summary.json');
   const prev = fs.existsSync(summaryPath) ? JSON.parse(fs.readFileSync(summaryPath)) : {};
+  if (!index && prev.checkedIn) throw new Error('Index missing, keeping the last complete backup');
   if (version === prev.version) return console.log('Backup already current');
   const save = async (file, data) => {
     const destination = path.join(snapshot, file + '.age');
@@ -82,7 +87,7 @@ async function restore() {
   console.log(output);
 }
 try {
-  git('fetch', '--depth=1', 'origin', 'refs/heads/data-backup');
+  git('fetch', '--no-tags', 'origin', 'refs/heads/data-backup');
   git('worktree', 'add', '--detach', tree, 'FETCH_HEAD');
   if (mode === 'backup') await backup();
   else await restore();
