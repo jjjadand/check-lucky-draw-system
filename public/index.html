@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#f7f9f1" />
+    <title>音乐节声音签到 · Seeed Studio</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div id="band" aria-hidden="true">
+      <svg class="sideAct microduck" viewBox="-12 -14 620 398">
+        <g class="duckPose">
+          <image class="duckJaw" href="/characters/microduck-jaw.webp" width="460" height="333" />
+          <image href="/characters/microduck-head.webp" width="460" height="333" />
+          <g transform="translate(440 246)">
+            <g class="signal">
+              <path class="quack" d="M27 -15 87 -70 103 -44Z M38 0 139 -12 137 20Z M25 19 102 51 82 76Z" />
+            </g>
+          </g>
+        </g>
+      </svg>
+      <svg class="sideAct reachy" viewBox="-24 -44 218 304">
+        <g class="antenna leftAntenna">
+          <image href="/characters/reachy-left.webp" width="170" height="250" />
+          <g transform="translate(30 17) rotate(-24)">
+            <g class="signal"><path class="spark" d="M-10 -10 -26 -20 M0 -14V-36 M10 -10 23 -22" /></g>
+          </g>
+        </g>
+        <g class="antenna rightAntenna">
+          <image href="/characters/reachy-right.webp" width="170" height="250" />
+          <g transform="translate(134 10) rotate(25)">
+            <g class="signal"><path class="spark" d="M-10 -10 -23 -22 M0 -14V-36 M10 -10 26 -20" /></g>
+          </g>
+        </g>
+        <image href="/characters/reachy-body.webp" width="170" height="250" />
+      </svg>
+    </div>
+    <div class="festivalSky" aria-hidden="true"></div>
+    <header>
+      <div class="wrap top">
+        <div class="brandLockup">
+          <img src="/seeed.png" alt="Seeed Studio" width="600" height="130" />
+          <svg class="brandSpark brandSparkOne" aria-hidden="true" viewBox="0 0 28 28"><path d="M14 1.5 17 11l9.5 3-9.5 3L14 26.5 11 17l-9.5-3 9.5-3L14 1.5Z" /></svg>
+          <svg class="brandSpark brandSparkTwo" aria-hidden="true" viewBox="0 0 20 20"><path d="M10 1 12 8l7 2-7 2-2 7-2-7-7-2 7-2 2-7Z" /></svg>
+          <span class="brandPulse" aria-hidden="true"></span>
+        </div>
+        <div id="attendance" role="progressbar" aria-label="签到进度" aria-valuetext="加载中">
+          <div class="attendanceRing">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <circle cx="32" cy="32" r="28" />
+              <circle id="attendanceArc" cx="32" cy="32" r="28" pathLength="1"
+                stroke-dasharray="1" stroke-dashoffset="1" />
+            </svg>
+            <strong id="attendancePercent">—</strong>
+          </div>
+          <div class="attendanceText">
+            <span>已签到</span>
+            <span><strong id="attendanceCount">—</strong> / <span id="attendanceTotal">—</span> 人</span>
+          </div>
+        </div>
+        <span id="sync" role="status">连接中</span>
+        <button id="openBoard" aria-haspopup="dialog">
+          <svg aria-hidden="true"><use href="/icons.svg#trophy" /></svg>声音榜
+        </button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="hero">
+        <div class="colorWash" aria-hidden="true"></div>
+        <div class="intro">
+          <div class="festival">
+            <svg aria-hidden="true"><use href="/icons.svg#audio-lines" /></svg>SEEED MUSIC FESTIVAL
+          </div>
+          <h1 aria-label="音乐节声音签到"><span class="titleRun"><b style="--n:0">音</b><b style="--n:1">乐</b><b style="--n:2">节</b></span><span class="titleRun"><b style="--n:3">声</b><b style="--n:4">音</b><b style="--n:5">签</b><b style="--n:6">到</b></span></h1>
+          <p>找到你的名字，用 15 秒唱出今天的心情。</p>
+        </div>
+        <div class="equalizer" aria-hidden="true"></div>
+        <img src="/mascot.svg" alt="" class="art" />
+        <button id="motionToggle" type="button" aria-label="暂停首页动画" title="暂停首页动画">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg>
+        </button>
+      </div>
+      <div class="layout">
+        <section class="directory" id="directory" aria-labelledby="prompt">
+          <div class="row">
+            <h2 id="prompt" tabindex="-1">选择部门</h2>
+            <nav id="steps" aria-label="身份选择步骤"></nav>
+          </div>
+          <div class="path" id="path" hidden>
+            <button id="back">
+              <svg aria-hidden="true"><use href="/icons.svg#arrow-left" /></svg>返回
+            </button>
+            <span id="trail"></span>
+          </div>
+          <label class="search">
+            <svg aria-hidden="true"><use href="/icons.svg#search" /></svg>
+            <input
+              type="search"
+              id="nameSearch"
+              aria-label="搜索部门"
+              placeholder="搜索部门或小组"
+              autocomplete="off"
+            />
+            <kbd aria-hidden="true">Ctrl K</kbd>
+          </label>
+          <div id="grid" class="grid" aria-live="polite">正在加载部门…</div>
+        </section>
+        <section class="studio" id="studio" aria-labelledby="recordTitle">
+          <div class="row">
+            <h2 id="recordTitle">声音录制</h2>
+            <div class="mode" id="mode">待录音</div>
+          </div>
+          <div class="stage">
+            <div id="identity" aria-live="polite"></div>
+            <div class="dial">
+              <div class="wave" aria-hidden="true"></div>
+              <button id="recordButton" aria-label="开始录音" aria-describedby="recordHint" disabled>
+                <svg class="dialFace" aria-hidden="true" viewBox="0 0 168 168">
+                  <circle cx="84" cy="84" r="80" class="ticks" />
+                  <circle cx="84" cy="84" r="72" class="rail" />
+                  <circle
+                    cx="84"
+                    cy="84"
+                    r="72"
+                    id="progress"
+                    pathLength="1"
+                    stroke-dasharray="1"
+                    stroke-dashoffset="1"
+                  />
+                </svg>
+                <span id="recordIcon"></span>
+              </button>
+              <div class="wave" aria-hidden="true"></div>
+            </div>
+            <div id="timer">00:00<span> / 00:15</span></div>
+            <div id="recordHint" role="status">请先选择姓名，再点击麦克风录音</div>
+            <div id="actions" hidden>
+              <button id="rerecordButton">
+                <svg aria-hidden="true"><use href="/icons.svg#rotate-ccw" /></svg>重录
+              </button>
+              <button id="listen">
+                <svg aria-hidden="true"><use href="/icons.svg#headphones" /></svg>试听
+              </button>
+            </div>
+          </div>
+          <div class="equipment">
+            <label for="micSelect">麦克风</label>
+            <div class="devices">
+              <div class="select">
+                <svg aria-hidden="true"><use href="/icons.svg#mic" /></svg>
+                <select id="micSelect">
+                  <option>正在检测设备…</option>
+                </select>
+                <svg aria-hidden="true"><use href="/icons.svg#chevron-down" /></svg>
+              </div>
+              <button id="refreshMics" aria-label="重新检测麦克风" title="重新检测麦克风">
+                <svg aria-hidden="true"><use href="/icons.svg#refresh-cw" /></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+      <footer><span id="rosterCount"></span><span id="totalCount"></span></footer>
+    </main>
+    <dialog id="board" aria-labelledby="boardTitle">
+      <div class="row">
+        <h2 id="boardTitle">现场声音榜</h2>
+        <button id="closeBoard" aria-label="关闭声音榜">
+          <svg aria-hidden="true"><use href="/icons.svg#x" /></svg>
+        </button>
+      </div>
+      <p id="boardNote"></p>
+      <div id="leaderboard"></div>
+    </dialog>
+    <dialog id="result" aria-labelledby="resultTitle" aria-describedby="resultPerson resultScore resultHint">
+      <div class="resultScene" aria-hidden="true">
+        <div class="burst"></div>
+        <div id="resultArtist" class="resultSeed"></div>
+      </div>
+      <h2 id="resultTitle"></h2>
+      <p id="resultPerson"></p>
+      <div id="resultScore"><strong id="points"></strong><span>分</span></div>
+      <p id="resultHint"></p>
+      <button id="resultAction" type="button" autofocus></button>
+    </dialog>
+    <div id="toast" role="status"></div>
+    <template id="seedSinger">
+        <svg viewBox="0 0 170 126" fill="none" stroke="#173424" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M34 78C11-7 154-14 137 79" stroke-width="13"/>
+          <path d="M31 56C35-4 131-1 139 58" stroke="#fffbd6" stroke-width="5"/>
+          <rect x="14" y="53" width="31" height="47" rx="15" fill="#50ceab" transform="rotate(-10 30 77)"/>
+          <path d="M32 73Q30 42 62 33Q87 27 99 9Q105 1 111 12Q148 68 124 100Q109 120 78 119Q33 119 32 73Z" fill="#dafe71"/>
+          <path d="M44 58Q50 46 63 44" stroke="white" stroke-width="7"/>
+          <g fill="#ff997b" stroke="none"><ellipse cx="53" cy="82" rx="10" ry="5"/><ellipse cx="106" cy="81" rx="10" ry="5"/></g>
+          <g class="happy">
+            <path d="M52 70q9-15 17 0m20 0q9-15 18 0" stroke-width="5"/>
+            <path d="M65 80q14 4 28 0q-3 24-15 22Q69 102 65 80Z" fill="#173424"/>
+            <path d="M70 95q10-7 18-1q-9 14-18 1Z" fill="#ff936a" stroke-width="1"/>
+            <path d="M39 112L18 93m113 19 20-22" stroke-width="9"/>
+            <path d="M18 99Q4 96 4 88q0-5 7-2-4-13 2-13 4 0 6 10 3-8 7-4 4 6-2 16ZM147 96q-8-9-3-14 4-3 7 3 1-13 6-13 6 1 2 13 7-4 7 2 0 7-11 12Z" fill="#fffbe8" stroke-width="3"/>
+          </g>
+          <g class="retryFace">
+            <path d="M52 59l12-5m29 0 12 5M70 96q9-9 18 0"/>
+            <ellipse cx="61" cy="70" rx="4" ry="6" fill="#173424"/>
+            <ellipse cx="98" cy="70" rx="4" ry="6" fill="#173424"/>
+            <path d="M41 110q-3-10 3-13 6-2 9 5 5-5 10 2 6 12-7 16-13 2-15-10Zm70-9q3-9 10-6 10 4 2 18-7 12-20 3-9-9-1-15 3-3 9 0Z" fill="#fffbe8" stroke-width="3"/>
+            <path d="M36 23Q23 39 33 42Q46 44 36 23Z" fill="#85e9ff" stroke-width="2.5"/>
+          </g>
+          <g transform="rotate(8 135 75)">
+            <rect x="119" y="49" width="29" height="49" rx="14" fill="#fffbd6"/>
+            <rect x="128" y="53" width="23" height="41" rx="11" fill="#60d4ab"/>
+            <path d="M139 66v15"/>
+          </g>
+        </svg>
+    </template>
+    <template id="duckDrummer">
+      <svg viewBox="0 0 180 156" stroke="#163328" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="none">
+        <path d="M46 131Q32 88 65 77H113Q149 89 134 132Z" fill="#ffca36"/>
+        <path d="M66 135q-18-11-26 4-4 10 20 9l13-3m46-10q17-11 24 4 4 10-20 9l-13-3" fill="#ff8454"/>
+        <g class="duckHead">
+          <path d="M37 71C15 6 146-14 144 70" stroke-width="13"/>
+          <path d="M32 51C37-2 136-4 146 50" stroke="#fffada" stroke-width="5"/>
+          <rect x="21" y="48" width="27" height="40" rx="13" fill="#fc846c" transform="rotate(-9 34 68)"/>
+          <path fill="#ffda42" d="M36 64Q33 32 68 23Q52 3 80 15Q88-8 97 15Q119 8 111 24Q141 33 140 65C144 116 35 115 36 64Z"/>
+          <path d="M48 46Q52 37 64 35" stroke="#fff9b3" stroke-width="7"/>
+          <path d="M48 87Q86 102 127 83C111 105 62 105 48 87Z" fill="#ffab24" stroke="none"/>
+          <g fill="#ff896a" stroke="none"><ellipse cx="54" cy="72" rx="10" ry="6"/><ellipse cx="118" cy="72" rx="10" ry="6"/></g>
+          <g class="happy">
+            <path d="M56 61q8-16 17 0m25 0q8-16 17 0" stroke-width="5.5"/>
+            <path d="M71 75Q87 104 102 75" fill="#9b4030"/>
+            <path d="M78 84Q85 80 94 84Q87 93 78 84" fill="#ff977c" stroke="none"/>
+          </g>
+          <g class="retryFace">
+            <path d="M56 48l13-6m33 0 12 6"/>
+            <ellipse cx="65" cy="59" rx="4" ry="6" fill="#163328"/><ellipse cx="107" cy="59" rx="4" ry="6" fill="#163328"/>
+            <path d="M47 33q-17 18-6 21Q54 56 47 33Z" fill="#7bdff5" stroke-width="2.8"/>
+          </g>
+          <path d="M68 72Q86 58 104 72Q114 82 86 80Q57 82 68 72Z" fill="#ff854f" stroke-width="3.5"/>
+          <g transform="rotate(11 142 66)">
+            <rect x="129" y="43" width="27" height="45" rx="13" fill="#fffbe7"/>
+            <rect x="137" y="47" width="22" height="37" rx="11" fill="#ff806b"/>
+            <path d="M148 58v14" stroke-width="3.5"/>
+          </g>
+        </g>
+        <path d="M48 111v26c0 17 84 17 84 0v-26" fill="#ff7761"/>
+        <path d="M51 117l11 25 12-21 15 26 15-26 14 21 11-25" stroke="#fff5cc" stroke-width="5"/>
+        <ellipse cx="90" cy="111" rx="44" ry="12" fill="#fff9dc"/>
+        <path d="M56 112q33 11 68 0" stroke="#ffce78" stroke-width="3"/>
+        <g class="beatLeft">
+          <path d="M23 110l46-20" stroke-width="8"/><path d="M23 110l46-20" stroke-width="3" stroke="#ffe79f"/>
+          <circle cx="69" cy="90" r="6.8" fill="#fffce6" stroke-width="3"/>
+          <path d="M45 110q-14 21-26 5Q9 95 28 94Q51 91 45 110Z" fill="#ffdd45"/>
+        </g>
+        <g class="beatRight">
+          <path d="M156 110l-45-20" stroke-width="8"/><path d="M156 110l-45-20" stroke-width="3" stroke="#ffe79f"/>
+          <circle cx="111" cy="90" r="6.8" fill="#fffce6" stroke-width="3"/>
+          <path d="M135 110q14 21 26 5Q171 95 152 94Q129 91 135 110Z" fill="#ffdd45"/>
+        </g>
+      </svg>
+    </template>
+    <template id="robotGuitar">
+      <svg viewBox="0 0 180 156" stroke="#163328" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="none">
+        <path d="M64 124v17m42-17v17" stroke-width="13"/>
+        <path fill="#57d3bc" d="M72 147H45q-4-16 20-13 10 2 7 13Zm27 0h27q4-16-20-13-10 2-7 13Z"/>
+        <rect x="54" y="78" width="61" height="54" rx="16" fill="#66dbc6"/>
+        <path d="M54 98q-27-4-17 23M109 98q9 17 29-7" stroke-width="13"/>
+        <g class="robotHead">
+          <path d="M86 31V17m-1 4Q55 22 59 6q23-2 26 15Zm2 0Q93 1 111 5q0 18-24 16Z" fill="#baf45b" stroke-width="3.3"/>
+          <rect x="13" y="49" width="141" height="29" rx="10" fill="#ffb642"/>
+          <rect x="22" y="25" width="123" height="67" rx="24" fill="#52ccb7"/>
+          <rect x="22" y="23" width="120" height="62" rx="23" fill="#bcf7e6"/>
+          <path d="M33 40q4-9 16-9" stroke="white" stroke-width="5"/>
+          <rect x="37" y="35" width="91" height="40" rx="16" fill="#123c38" stroke-width="3"/>
+          <path d="M50 63h8m48 0h8" stroke="#ff8e86" stroke-width="5"/>
+          <g stroke="#caff80" stroke-width="4.5">
+            <g class="happy">
+              <path d="M54 55l7-7 7 7m27 0 7-7 7 7M76 59q6 10 13 0"/>
+            </g>
+            <g class="retryFace">
+              <path d="M56 49l10 5-10 5m52-10-10 5 10 5M76 65q6-9 13 0"/>
+              <path d="M122 17q-17 18-4 20Q128 36 122 17Z" stroke="#163328" fill="#73dffc" stroke-width="3"/>
+            </g>
+          </g>
+          <circle cx="137" cy="34" r="5" fill="#ff7660" stroke-width="3"/>
+        </g>
+        <g class="axe">
+          <path d="M148 64l-5-8m16 1-5-8m10 29 6 7" stroke-width="6"/>
+          <path d="M78 116l62-43q0-8 24-20l10 15-23 16-6-1-59 45Z" fill="#ffbd48"/>
+          <path d="M101 102q-4-20-25-8-4 7-20 6c-45-4-40 56 2 48 19-3 17-17 29-17q26 1 21-20l-17 10Z" fill="#ff775f"/>
+          <path d="M40 115q4-9 15-7" stroke="#fff6d8" stroke-width="5"/>
+          <path d="M53 137q16 3 22-8l16-2-10-19Z" fill="#fffbd8" stroke-width="2.5"/>
+          <path d="M64 126L147 71M68 131l82-55" stroke-width="1.8"/>
+          <path d="M57 123l9 14m39-37 6 9m8-18 6 9" stroke-width="3"/>
+          <path d="M128 93q-10-9-2-13 4-3 9 3 9-7 13 3 2 8-10 14-5 2-10-7Z" fill="#fffcec" stroke-width="3.5"/>
+        </g>
+        <g class="strum">
+          <path d="M36 113q13-9 26-2l9 8-7 8-14-1q-16 2-14-13Z" fill="#fffbe9"/>
+          <path d="M60 117l12-2-5 10Z" fill="#bcff64" stroke-width="2.5"/>
+        </g>
+      </svg>
+    </template>
+    <template id="crewCue">
+      <div class="crewCue">
+        <svg class="buddy" viewBox="0 0 108 94" aria-hidden="true">
+          <g stroke="#201928" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M18 57C3 1 93-12 87 55" fill="none" stroke-width="9"/>
+            <path d="M16 42C14 3 83-6 86 39" fill="none" stroke="#fdf8e8" stroke-width="3"/>
+            <rect x="6" y="39" width="24" height="32" rx="11" fill="#68cda3" transform="rotate(-11 18 55)"/>
+            <path d="M15 54Q14 32 37 24Q52 19 60 9Q65 4 69 11Q90 37 84 61Q79 85 50 84Q18 84 15 54Z" fill="#d8fa78"/>
+            <path d="M23 43Q26 33 36 31" stroke="white" stroke-width="5"/>
+            <g fill="#ff907d" stroke="none"><ellipse cx="29" cy="58" rx="7" ry="4"/><ellipse cx="65" cy="56" rx="7" ry="4"/></g>
+            <ellipse cx="35" cy="48" rx="3.2" ry="5.2" fill="#201928" stroke="none"/>
+            <circle cx="36" cy="46" r="1.3" fill="white" stroke="none"/>
+            <path d="M56 49l8-5M56 49l8 2" fill="none"/>
+            <path d="M39 57Q47 60 55 56Q54 70 47 70Q41 69 39 57Z" fill="#211a26"/>
+            <path d="M42 65q6-5 10-1q-4 9-10 1Z" fill="#ff907d" stroke="none"/>
+            <g transform="rotate(9 86 53)">
+              <rect x="76" y="34" width="20" height="35" rx="10" fill="#fffaf0"/>
+              <rect x="82" y="38" width="15" height="27" rx="7" fill="#70d7b4"/>
+              <path d="M89 47v9"/>
+            </g>
+            <path d="M25 78C19 68 17 67 14 70s0 8 1 9q-10-4-9 3t12 8q13-1 7-12Zm46 1q1-9 6-7q4 1 1 7q10-11 13-5q3 4-4 9q7 0 4 5q-5 5-14 2Q68 86 71 79Z" fill="#fffaf0"/>
+          </g>
+        </svg>
+        <div class="speech">
+          <strong class="crewName"></strong>
+          <span class="crewLine"></span>
+        </div>
+        <svg class="twinkle" viewBox="0 0 32 36" aria-hidden="true">
+          <path d="M12 5Q14 17 23 19Q13 20 12 34Q10 21 1 19Q10 17 12 5Z" fill="#ffe470"/>
+          <path d="M25 1Q26 7 31 8Q26 9 25 16Q24 9 19 8Q24 7 25 1Z" fill="#ff9172"/>
+        </svg>
+      </div>
+    </template>
+  </body>
+</html>

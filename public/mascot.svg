@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -9 560 239" fill="none">
+  <style>
+    /* A two-second phrase, four beats. Pivots use the local SVG coordinates. */
+    @media (prefers-reduced-motion: no-preference) {
+      .singer {transform-origin:245px 225px;animation:groove 2s ease-in-out infinite}
+      .face {transform-origin:247px 143px;animation:nod 1s ease-in-out infinite}
+      .mouth {transform-origin:249px 155px;animation:sing 2s ease-in-out infinite}
+      .eyes {transform-origin:249px 132px;animation:smile 4s ease-in-out infinite}
+      .arm {transform-origin:337px 210px;animation:wave 4s ease-in-out infinite}
+      .glove {transform-origin:0px 13px;animation:peace 4s ease-in-out infinite}
+      .mic {transform-origin:175px 232px;animation:lift 2s ease-in-out infinite}
+      .disc {animation:turn 7s linear infinite}
+      .beats {animation:travel 4s linear infinite}
+      .tune {animation:float 2s ease-in-out infinite}
+      .second {animation-delay:-.6s}
+      .third {animation-delay:-1.25s}
+      .shine {transform-box:fill-box;transform-origin:center;animation:shine 2s ease-in-out infinite alternate}
+      .accent {animation:hit 1s ease-out infinite;transform-origin:109px 133px}
+      .sound {animation:echo 1.5s ease-out infinite;transform-origin:0px 0px}
+      .sound.next {animation-delay:-.75s}
+      .ear {animation:ear 1s ease-in-out infinite;transform-origin:370px 143px}
+      .ear-waves {animation:vibrate 1s ease-out infinite;transform-origin:391px 117px}
+    }
+    @keyframes groove {
+      0%,100% {transform:translateY(2px) rotate(-2deg)}
+      13% {transform:translateY(9px) rotate(-1deg)}
+      26% {transform:translateY(0) rotate(1deg)}
+      38% {transform:translateY(7px) rotate(2deg)}
+      50% {transform:translateY(1px) rotate(3deg)}
+      63% {transform:translateY(10px) rotate(2deg)}
+      75% {transform:translateY(1px) rotate(0deg)}
+      88% {transform:translateY(7px) rotate(-1deg)}
+    }
+    @keyframes nod {0%,50%,100%{transform:translate(0,0)}25%{transform:translate(-3px,5px) rotate(-3deg)}75%{transform:translate(3px,4px) rotate(2deg)}}
+    @keyframes smile {0%,43%,53%,100%{transform:scaleY(1)}48%{transform:scaleY(.18)}}
+    @keyframes sing {
+      0%,50%,100% {transform:scale(1,.78)}
+      12%,62% {transform:scale(.72,1.12)}
+      22%,73% {transform:scale(1,.3)}
+      37% {transform:scale(.52,1)}
+      85% {transform:scale(.9,1.15)}
+    }
+    @keyframes wave {0%,100%{transform:rotate(4deg)}12%,36%{transform:rotate(-26deg)}24%,48%{transform:rotate(-4deg)}64%{transform:rotate(10deg)}77%{transform:rotate(-9deg)}89%{transform:rotate(3deg)}}
+    @keyframes peace {0%,50%,100%{transform:rotate(0)}12%,36%{transform:rotate(-14deg)}24%,48%{transform:rotate(14deg)}75%{transform:rotate(-6deg)}}
+    @keyframes lift {0%,100%{transform:translate(0,6px) rotate(-5deg)}24%,75%{transform:translate(17px,-2px) rotate(18deg)}50%{transform:translate(7px,2px) rotate(4deg)}}
+    @keyframes turn {to{transform:rotate(360deg)}}
+    @keyframes travel {to{stroke-dashoffset:-104}}
+    @keyframes float {0%,100%{transform:translate(0,6px) rotate(-6deg)}50%{transform:translate(6px,-8px) rotate(8deg)}}
+    @keyframes shine {0%{transform:scale(.74) rotate(-12deg)}55%{transform:scale(1.04)}100%{transform:scale(.85) rotate(13deg)}}
+    @keyframes hit {0%,65%,100%{opacity:0;transform:scale(.8)}22%{opacity:1;transform:scale(1.06)}}
+    @keyframes echo {0%{opacity:0;transform:scale(.72)}25%{opacity:.95}100%{opacity:0;transform:scale(1.6)}}
+    @keyframes ear {0%,52%,100%{transform:scale(1)}18%,68%{transform:scale(1.065)}}
+    @keyframes vibrate {0%,50%,100%{opacity:.1;transform:translateX(0)}18%,68%{opacity:1;transform:translateX(5px)}}
+  </style>
+  <defs>
+    <g id="spark"><path d="M0-24Q3-3 20 0Q3 3 0 24Q-3 3-20 0Q-3-3 0-24Z" stroke-width="3"/></g>
+    <pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#171520"/></pattern>
+    <g id="note" fill="#142d23" stroke="none">
+      <ellipse cx="0" cy="0" rx="10" ry="7" transform="rotate(-20)"/>
+      <path d="M5 0v-34h5Q11-29 22-25Q33-20 24-8Q26-17 10-19V0Z"/>
+    </g>
+  </defs>
+  <path class="beats" d="M0 153q31-61 79-47c65 20 33 113-10 84s73-111 158-89 152 89 239 58 24-116 14-69 72 49 92-21" stroke="#fff" stroke-width="3" stroke-dasharray="7 6"/>
+  <g stroke="#142d23" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(395 167) rotate(18)">
+      <g class="disc">
+<circle r="122" fill="#142d23"/>
+      <path d="M-114-29A118 118 0 0 1-61-101L61 101A118 118 0 0 1 114 29Z" fill="#365145" stroke="none"/>
+      <g stroke="#b4cfc0" stroke-width="1" opacity=".65">
+        <circle r="108"/><circle r="103"/><circle r="98"/><circle r="93"/><circle r="83"/><circle r="78"/><circle r="73"/><circle r="68"/><circle r="63"/>
+      </g>
+      <path d="M-103 3q1-48 39-78m-27 67q2-34 31-57" stroke="#eaffd6" opacity=".54" stroke-width="3"/>
+      <circle r="54" fill="#ff8266"/>
+      <circle r="44" stroke-width="1.7" stroke-dasharray="2 4"/>
+      <circle r="10" fill="#fcf8ef"/>
+      <path d="M-21-19q20-18 42 0M-21 19q20 18 42 0"/>
+    </g>
+    </g>
+    <path d="M354 245q24-39 65-34t105-36q26-22 49-10" stroke-width="6"/>
+    <g class="singer">
+<g transform="rotate(-10 260 148)">
+      <path d="M145 139C126-11 362-24 371 139" stroke-width="21"/>
+      <path d="M145 117C149 4 338-21 367 116" stroke-width="10" stroke="#fcf8ef"/>
+      <rect x="125" y="114" width="44" height="77" rx="21" fill="#254f3b"/>
+      <path d="M164 239Q125 172 170 103C195 65 232 74 257 55Q286 34 297 22Q305 14 313 24C373 107 371 178 332 246Z" fill="#e1ff86"/>
+      <path d="M290 50Q310 92 307 139Q305 206 224 248L330 250Q399 143 308 24Z" fill="url(#dots)" opacity=".38" stroke="none"/>
+      <path d="M183 115q11-19 32-23" stroke="#fff" stroke-width="8"/>
+      <g class="face">
+<path class="eyes" d="M211 135q8-17 19 0m39 0q10-17 19 0" stroke-width="7"/>
+      <g class="mouth">
+<path d="M224 154q28 8 51-2-6 39-29 36-17-1-22-34Z" fill="#142d23"/>
+      <path d="M234 178q16-11 31-2-12 20-31 2Z" fill="#ff8266" stroke-width="2"/>
+      </g>
+    <path d="M195 151l-4 9m12-9-4 9m92-10-4 9m12-9-4 9" stroke="#fc826b" stroke-width="4"/>
+      </g>
+    <path d="M350 98Q342 45 299 36" stroke-width="14"/>
+      <path d="M344 89Q338 47 302 38" stroke="#fff" stroke-width="4"/>
+      <g transform="rotate(9 353 147)">
+        <rect x="321" y="95" width="59" height="97" rx="29" fill="#122c21"/>
+        <rect x="339" y="100" width="53" height="86" rx="26" fill="#fffaf0"/>
+        <g class="ear">
+<rect x="350" y="108" width="42" height="70" rx="21" fill="#57d8ae"/>
+        <path d="M364 140v9m7-20v27m7-20v13"/>
+      </g>
+    </g>
+      <path class="ear-waves" d="M396 112q7 9 6 20m4-29q11 12 11 26" stroke="#fffbe8" stroke-width="4"/>
+      <g class="arm">
+<path d="M337 210q51-2 85-42" stroke-width="19"/>
+      <g transform="translate(416 171) rotate(25)" fill="#fffaf0">
+        <g class="glove">
+<path d="M-13 13Q-34-2-20-16l-7-28c-2-12 13-14 17-2L0-24l7-31c4-13 19-9 16 4l-5 31q22 0 13 24Q15 36-13 13Z"/>
+        <path d="M17-20L7-9Q4 2 15 1l6-4M-17-14q25-11 24 3l-8 8q13 2 7 12"/>
+        </g>
+    <rect x="-15" y="13" width="31" height="11" rx="5"/>
+      </g>
+    </g>
+    </g>
+    </g>
+    <g class="mic">
+<g transform="translate(128 165) rotate(-34)">
+      <g stroke="#fffdf0" stroke-width="4">
+        <path class="sound" d="M-35-21Q-48 0-35 21"/>
+        <path class="sound next" d="M-35-21Q-48 0-35 21"/>
+      </g>
+      <path d="M-15 12l4 98h22l4-98" fill="#284b3b"/>
+      <path d="M-6 85H8"/>
+      <circle r="29" fill="#fffaf0"/>
+      <circle r="26" fill="url(#dots)"/>
+      <path d="M-29 0H29" stroke-width="8"/><path d="M-29 0H29" stroke="#9ccc38" stroke-width="3"/>
+      <path d="M17 46Q40 60 29 85H7L-12 80Q-29 78-24 67Q-32 61-24 54Q-30 43-17 41H4Q17 42 12 52L-12 53H8Q18 54 10 66H-10" fill="#fffaf0"/>
+    </g>
+    </g>
+    <g transform="translate(77 91) rotate(-19) scale(1.2)"><g class="tune"><use href="#note"/></g></g>
+    <g transform="translate(390 50) rotate(20) scale(.85)"><g class="tune second"><use href="#note"/></g></g>
+    <g transform="translate(524 139) rotate(17) scale(.93)"><g class="tune third"><use href="#note"/></g></g>
+    <g transform="translate(32 115) rotate(-12)" fill="#1e5530" stroke="none">
+      <g class="tune second"><path d="M0 0v-32l26-4v29h-4v-20l-18 3v24Z"/><ellipse cx="-3" rx="7.5" ry="5"/><ellipse cx="19" cy="-6" rx="7.5" ry="5"/></g>
+    </g>
+    <g class="shine"><use href="#spark" transform="translate(145 46) scale(.68)" fill="#ff896c"/></g>
+    <g class="shine"><use href="#spark" transform="translate(487 55) scale(1.24)" fill="#d1ff61"/></g>
+    <g class="shine"><use href="#spark" transform="translate(518 32) scale(.52)" fill="#fff"/></g>
+    <g class="shine"><use href="#spark" transform="translate(43 162) scale(.88)" fill="#ffeb8d"/></g>
+    <path class="accent" d="M98 107l-10-9m24 6-3-18m-28 37-17-3M186 39l-4-9m15 3 2-14"/>
+  </g>
+</svg>

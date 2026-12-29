@@ -1,0 +1,16 @@
+node_modules/
+.vercel/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+/data/
+/uploads/
+/extras/
+/previews/
+/*名单*.md
+/*.jpg
+/*.webp
+*.agekey
+/restored*/

@@ -1,0 +1,14 @@
+node_modules
+data
+uploads
+extras
+previews
+test
+design-system
+.env*
+*.log
+/*名单*.md
+/*.jpg
+/*.webp
+*.agekey
+restored*
