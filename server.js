@@ -21,10 +21,16 @@ function loadCheckins() {
   return JSON.parse(fs.readFileSync(CHECKINS_FILE, 'utf8'));
 }
 function saveCheckins(rows) { fs.writeFileSync(CHECKINS_FILE, JSON.stringify(rows, null, 2)); }
-async function getEmployees() {
-  if (!cloud) return readEmployees();
-  const roster = await cloud.read('employees.md');
-  return readEmployees(roster ? roster.data.toString() : fs.readFileSync(path.join(__dirname, 'employees.md'), 'utf8'));
+const storageMissing = cloud && !process.env.BLOB_READ_WRITE_TOKEN && !process.env.BLOB_STORE_ID;
+const storageNotice = '请为 Vercel 项目连接 Private Blob 并重新部署';
+async function getRoster() {
+  if (!cloud) return { employees: readEmployees() };
+  const roster = storageMissing ? null : await cloud.read('employees.md');
+  if (roster) return { employees: readEmployees(roster.data.toString()) };
+  return {
+    employees: readEmployees(fs.readFileSync(path.join(__dirname, 'employees.md'), 'utf8')),
+    preview: storageMissing ? storageNotice : '请在 Private Blob 根目录上传正式名单 employees.md'
+  };
 }
 async function getRows() {
   return cloud ? (await cloud.snapshot()).rows : loadCheckins();
@@ -182,12 +188,13 @@ function analyzeWavAudio(buffer) {
 const route = handler => (req, res, next) => handler(req, res).catch(next);
 app.use(['/api', '/audio'], (req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
-  if (cloud && !process.env.BLOB_READ_WRITE_TOKEN && !process.env.BLOB_STORE_ID) {
-    return res.status(503).json({ error: '请先为 Vercel 项目连接 Private Blob 存储并重新部署' });
-  }
   next();
 });
-app.get('/api/employees', route(async (req, res) => res.json(await getEmployees())));
+app.get('/api/employees', route(async (req, res) => {
+  const roster = await getRoster();
+  if (!roster.employees.length) return res.status(503).json({ error: '名单为空，请检查 employees.md 格式' });
+  res.json(req.query.details === '1' ? roster : roster.employees);
+}));
 // Notify other terminals after a successful save. No employee data in the stream.
 const checkinListeners = new Set();
 app.get('/api/checkins/events', (req, res) => {
@@ -205,9 +212,13 @@ app.get('/api/checkins/events', (req, res) => {
     checkinListeners.delete(res);
   });
 });
+app.use(['/api/checkins', '/api/stations', '/audio'], (req, res, next) => {
+  if (storageMissing) return res.status(503).json({ error: storageNotice });
+  next();
+});
 app.get('/api/checkins', route(async (req, res) => {
   const saved = await getRows();
-  const roster = saved.length ? await getEmployees() : [];
+  const roster = saved.length ? (await getRoster()).employees : [];
   const employees = new Map(roster.map(person => [person.id, person]));
   const rows = applyScoreCap(saved).map(row => ({ ...row, employee: employees.get(row.employeeId) || { id: row.employeeId, name: row.employeeName, department: '' } }));
   res.json(rows.sort((a, b) => a.order - b.order));
@@ -314,7 +325,8 @@ app.post('/api/capture/stop', async (req,res) => {
 });
 app.post('/api/checkins', upload.single('audio'), async (req, res) => {
   try {
-    const employees = await getEmployees();
+    const { employees, preview } = await getRoster();
+    if (preview) return res.status(503).json({ error: preview });
     const employee = employees.find(person => person.id === req.body.employeeId);
     const station = Number(req.body.station);
     if (!employee) return res.status(400).json({ error: '无效的签到人员' });

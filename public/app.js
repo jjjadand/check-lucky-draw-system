@@ -6,6 +6,8 @@ const station = Number(new URLSearchParams(location.search).get('terminal'));
 const state = {
   station: [1, 2, 3, 4].includes(station) ? station : 1,
   employees: [],
+  preview: '',
+  synced: false,
   checkins: [],
   path: [],
   person: null,
@@ -41,6 +43,10 @@ async function request(url, options = {}) {
     signal: AbortSignal.timeout(12000),
     ...options,
   });
+  if (!response.headers.get('content-type')?.includes('application/json')) {
+    const message = response.status === 404 ? '未找到服务接口，请检查 Vercel 部署' : '服务返回格式异常';
+    throw Object.assign(new Error(message + '（HTTP ' + response.status + '）'), { status: response.status });
+  }
   const data = await response.json();
   if (!response.ok)
     throw Object.assign(new Error(data.error || '请求失败'), data, { status: response.status });
@@ -215,19 +221,35 @@ async function sync() {
   }
   syncing = true;
   try {
-    if (!state.employees.length) {
-      state.employees = await request('/api/employees');
+    if (!state.employees.length || state.preview) {
+      const result = await request('/api/employees?details=1');
+      const { employees, preview = '' } = Array.isArray(result) ? { employees: result } : result;
+      if (preview && preview === state.preview) return;
+      state.preview = preview;
+      state.employees = employees;
+      state.person = null;
+      state.path = [];
       // Terminals can refresh their UI before the shared server restarts.
       for (const person of state.employees) {
         const key = person.division?.replaceAll(' ', '');
         if (Object.hasOwn(divisionAliases, key)) person.division = divisionAliases[key];
       }
       renderDirectory();
+      $('rosterNotice').hidden = !preview;
+      $('rosterNotice').textContent = preview ? '仅供预览，当前为示例名单。' + preview + '。' : '';
       $('rosterCount').textContent =
         unique(state.employees.map((p) => p.division)).length +
         ' 个部门 · ' +
         unique(state.employees.map((p) => p.department)).length +
         ' 个小组';
+      phase('idle');
+      if (preview) {
+        $('sync').className = '';
+        $('sync').textContent = '示例名单';
+        $('attendanceTotal').textContent = employees.length;
+        $('attendance').setAttribute('aria-valuetext', '示例名单，签到未开放');
+        return;
+      }
     }
     const rows = await request('/api/checkins');
     if (rows.length !== state.checkins.length || rows.at(-1)?.id !== state.checkins.at(-1)?.id) {
@@ -241,14 +263,21 @@ async function sync() {
       if ($('board').open && !player) renderBoard();
     }
     renderAttendance(rows);
+    state.synced = true;
+    $('rosterNotice').hidden = true;
     $('sync').textContent = '已同步';
     $('sync').className = 'online';
   } catch (error) {
     $('sync').className = '';
     $('sync').textContent = '连接中断';
-    if (!state.employees.length)
-      $('grid').textContent = error.status === 503 ? error.message : '名单加载失败，正在重试…';
+    const message = error.status ? error.message : '连接失败';
+    if (!state.employees.length) $('grid').textContent = '名单加载失败，' + message + '，正在重试…';
+    else {
+      $('rosterNotice').hidden = false;
+      $('rosterNotice').textContent = '同步失败，' + message + '，正在重试…';
+    }
   } finally {
+    controls();
     syncing = false;
     if (syncPending) {
       syncPending = false;
@@ -285,9 +314,10 @@ async function scan(user = false) {
 function controls() {
   const idle = state.phase === 'idle';
   $('directory').inert = !idle;
-  $('openBoard').disabled = !idle;
+  $('openBoard').disabled = !idle || !state.synced;
   $('micSelect').disabled = $('refreshMics').disabled = !idle || scanning;
   $('recordButton').disabled =
+    !state.synced ||
     !state.person ||
     scanning ||
     !state.devices.length ||
@@ -346,6 +376,10 @@ function phase(next, error = '') {
     review: ['已录制', 'check', '确认签到', '可以先试听，不满意就重录'],
     sending: ['提交中', 'loader-circle', '正在签到', '正在分析声音丰富度…'],
   }[next];
+  if (state.preview && next === 'idle') {
+    view[0] = '仅预览';
+    view[3] = '正式名单就绪后开放录音签到';
+  }
   $('studio').className =
     'studio ' +
     next +

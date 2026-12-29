@@ -41,9 +41,8 @@ test('Vercel uses browser capture, persisted scoring and playback', async t => {
   process.env.VERCEL = '1';
   process.env.BLOB_READ_WRITE_TOKEN = 'fake';
   const blob = memoryBlob();
-  await blob.put('employees.md', '- A | Test | Demo', {access: 'private'});
   require.cache[require.resolve('../cloud')].exports = () => createStore(blob);
-  const server = require('../server').listen(0, '127.0.0.1');
+  const server = require('../api/handler').listen(0, '127.0.0.1');
   t.after(() => server.close());
   await once(server, 'listening');
   const url = 'http://127.0.0.1:' + server.address().port;
@@ -51,6 +50,15 @@ test('Vercel uses browser capture, persisted scoring and playback', async t => {
   assert.deepEqual((await (await api('/api/audio-devices')).json()).map(d => d.backend), ['browser']);
   assert.equal((await api('/api/checkins/events')).status, 204);
   assert.equal((await api('/extras/Seeed-Spark-500.wav')).status, 404);
+  const roster = () => api('/api/employees?details=1');
+  assert.match((await (await roster()).json()).preview, /employees.md/);
+  assert.equal((await fetch(url + '/api/checkins', {method:'POST'})).status, 503);
+  await blob.put('employees.md', 'invalid', {access:'private'});
+  assert.equal((await roster()).status, 503);
+  await blob.put('employees.md', '- A | Test | Demo', {access:'private', ifMatch:'1'});
+  const employees = await (await api('/api/employees')).json();
+  assert.equal(employees[0].id, 'A');
+  assert.deepEqual(await (await roster()).json(), {employees});
   const audio = Buffer.alloc(44 + 44100 * 2);
   audio.write('RIFF'); audio.write('WAVEfmt ', 8); audio.writeUInt32LE(16, 16);
   audio.writeUInt16LE(1, 20); audio.writeUInt16LE(1, 22); audio.writeUInt32LE(44100, 24);

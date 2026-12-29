@@ -11,10 +11,10 @@ npm start
 
 ## 使用 Vercel
 
-1. 导入本仓库的 `main` 分支，根目录保持项目根目录，使用 Express 和 Node.js 22。入口为 `server.js`，无需单独构建前端。
+1. 导入本仓库的 `main` 分支，根目录保持项目根目录，使用 Node.js 22。`vercel.json` 指定 Other 预设，`public/` 提供静态页面，`/api/*` 和 `/audio/*` 通过 `api/handler.js` 进入 Express。
 2. 在项目 Storage 中新建 **Private Vercel Blob**，连接生产环境，确认项目可使用 `BLOB_READ_WRITE_TOKEN`，然后重新部署。未配置时页面会提示连接存储。请为测试环境另配存储，避免测试签到影响现场数据。
 3. 在 HTTPS 页面允许浏览器使用麦克风。Vercel 端使用浏览器采集，每条成功签到对应 `uploads/` 中一个 WAV，分数、顺序及签到状态保存在 `data/checkins.json`。并发提交使用 ETag 版本检查和重试。没有接入 GitHub 备份也可正常签到。
-4. 首次使用空存储时，可在本机设置环境变量 `BLOB_READ_WRITE_TOKEN`，执行 `npm run seed` 一次导入本机名单、签到记录和录音。也可以执行 `npm run seed -- 恢复目录` 导入下方恢复的快照。已有云端签到索引时导入会停止。若要从零签到，只需在存储的根目录上传正式名单并命名为 `employees.md`，然后刷新页面。没有该文件时使用示例名单。请在开放签到前完成名单配置。
+4. 首次使用空存储时，可在本机设置环境变量 `BLOB_READ_WRITE_TOKEN`，执行 `npm run seed` 一次导入本机名单、签到记录和录音。也可以执行 `npm run seed -- 恢复目录` 导入下方恢复的快照。已有云端签到索引时导入会停止。若要从零签到，只需在存储的根目录上传正式名单并命名为 `employees.md`，然后刷新页面。没有存储或尚未上传该文件时只能预览示例名单，录音和签到关闭。可访问 `/api/employees?details=1` 检查，返回 `preview` 字段表示尚未就绪。请在开放签到前完成名单配置。
 
 应用没有内置登录。能访问部署地址的人可以查看名单、选择身份签到并播放录音。按活动范围设置部署访问权限。私有 Blob 只限制直接访问存储。不要把令牌放在前端代码、仓库或日志中。
 
