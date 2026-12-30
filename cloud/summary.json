@@ -1,8 +1,8 @@
 {
-  "checkedIn": 1,
+  "checkedIn": 3,
   "total": 556,
-  "percent": 0.2,
-  "updated": "2026-12-29T07:31:39.626Z",
-  "version": "e7e342b9cfa2551e282e352060f40c60665a6e769283dde4144088937558c64c",
+  "percent": 0.5,
+  "updated": "2026-12-30T09:56:00.087Z",
+  "version": "013dcfc28d28534cff442e729a70b0910ebbf8ff5ab8a421878655eefe5177ee",
   "recipient": "7f017bb84b63eb3cef4e2eb97508fb980f7d6d23da24e2fd2cacd2ed56899a24"
 }
