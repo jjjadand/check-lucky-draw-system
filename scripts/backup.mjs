@@ -45,7 +45,11 @@ async function backup() {
   const summaryPath = path.join(snapshot, 'summary.json');
   const prev = fs.existsSync(summaryPath) ? JSON.parse(fs.readFileSync(summaryPath)) : {};
   if (!index && prev.checkedIn) throw new Error('Index missing, keeping the last complete backup');
-  if (version === prev.version) return console.log('Backup already current');
+  const rosterFile = path.join(snapshot, 'employees.md');
+  const encryptedRoster = rosterFile + '.age';
+  if (version === prev.version && fs.existsSync(rosterFile) && !fs.existsSync(encryptedRoster)) {
+    return console.log('Backup already current');
+  }
   const save = async (file, data) => {
     const destination = path.join(snapshot, file + '.age');
     const writer = new Encrypter();
@@ -53,7 +57,9 @@ async function backup() {
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.writeFileSync(destination, await writer.encrypt(data));
   };
-  await save('employees.md', people);
+  fs.mkdirSync(snapshot, { recursive: true });
+  fs.writeFileSync(rosterFile, people);
+  fs.rmSync(encryptedRoster, { force: true });
   await save('data/checkins.json', records);
   for (const row of rows) {
     const file = audioName(row.filename);
@@ -64,7 +70,7 @@ async function backup() {
   const percent = total ? Math.round(rows.length * 1000 / total) / 10 : 0;
   const summary = { checkedIn: rows.length, total, percent, updated: new Date().toISOString(), version, recipient: digest(recipient) };
   fs.writeFileSync(summaryPath, JSON.stringify(summary, null, 2) + '\n');
-  fs.writeFileSync(path.join(snapshot, 'README.md'), `# ${source === 'cloud' ? '云端' : '本机'}签到进度\n\n**${rows.length} / ${total} 人** · ${percent}%\n\n最近数据变更备份于 ${summary.updated}。\n\n在 main 分支执行 \`npm run restore -- ${source}\` 取回名单、记录与全部录音。恢复需要本机私钥。\n`);
+  fs.writeFileSync(path.join(snapshot, 'README.md'), `# ${source === 'cloud' ? '云端' : '本机'}签到进度\n\n**${rows.length} / ${total} 人** · ${percent}%\n\n最近备份于 ${summary.updated}。\n\n打开 [人员名单](employees.md) 可查看姓名和分组。在 main 分支执行 \`npm run restore -- ${source}\` 恢复整个快照。解密签到记录和录音需要本机私钥。\n`);
   git('-C', tree, 'add', '--', source);
   git('-C', tree, 'commit', '-m', `Back up ${source} check-ins (${rows.length}) [skip ci]`);
   git('-C', tree, 'push', 'origin', 'HEAD:refs/heads/data-backup');
@@ -82,7 +88,12 @@ async function restore() {
     return data;
   }
   const rows = JSON.parse(await unpack('data/checkins.json'));
-  await unpack('employees.md');
+  const rosterFile = path.join(snapshot, 'employees.md');
+  if (fs.existsSync(rosterFile)) {
+    fs.copyFileSync(rosterFile, path.join(output, 'employees.md'));
+  } else {
+    await unpack('employees.md');
+  }
   for (const row of rows) await unpack(audioName(row.filename));
   console.log(output);
 }

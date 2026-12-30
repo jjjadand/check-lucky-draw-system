@@ -51,8 +51,10 @@ test('Vercel uses browser capture, persisted scoring and playback', async t => {
   assert.equal((await api('/api/checkins/events')).status, 204);
   assert.equal((await api('/extras/Seeed-Spark-500.wav')).status, 404);
   const roster = () => api('/api/employees?details=1');
-  assert.match((await (await roster()).json()).preview, /employees.md/);
-  assert.equal((await fetch(url + '/api/checkins', {method:'POST'})).status, 503);
+  const bundledRoster = await (await roster()).json();
+  assert.equal(bundledRoster.employees.length, 556);
+  assert.equal(bundledRoster.preview, undefined);
+  assert.deepEqual(await (await api('/api/checkins')).json(), []);
   await blob.put('employees.md', 'invalid', {access:'private'});
   assert.equal((await roster()).status, 503);
   await blob.put('employees.md', '- A | Test | Demo', {access:'private', ifMatch:'1'});

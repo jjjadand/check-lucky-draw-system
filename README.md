@@ -1,6 +1,6 @@
 # Seeed 音乐节声音签到
 
-使用 Node.js 22 运行服务。仓库自带 12 人示例名单。
+使用 Node.js 22 运行服务。克隆仓库即可获得 [正式人员名单](employees.md) 及其分组，启动后会显示 556 个签到名额、10 个部门和 50 个小组。
 
 ```sh
 npm ci
@@ -14,13 +14,14 @@ npm start
 1. 导入本仓库的 `main` 分支，根目录保持项目根目录，使用 Node.js 22。`vercel.json` 指定 Other 预设，`public/` 提供静态页面，`/api/*` 和 `/audio/*` 通过 `api/handler.js` 进入 Express。
 2. 在项目 Storage 中新建 **Private Vercel Blob**，连接生产环境，确认项目可使用 `BLOB_READ_WRITE_TOKEN`，然后重新部署。未配置时页面会提示连接存储。请为测试环境另配存储，避免测试签到影响现场数据。
 3. 在 HTTPS 页面允许浏览器使用麦克风。Vercel 端使用浏览器采集，每条成功签到对应 `uploads/` 中一个 WAV，分数、顺序及签到状态保存在 `data/checkins.json`。并发提交使用 ETag 版本检查和重试。没有接入 GitHub 备份也可正常签到。
-4. 首次使用空存储时，可在本机设置环境变量 `BLOB_READ_WRITE_TOKEN`，执行 `npm run seed` 一次导入本机名单、签到记录和录音。也可以执行 `npm run seed -- 恢复目录` 导入下方恢复的快照。已有云端签到索引时导入会停止。若要从零签到，只需在存储的根目录上传正式名单并命名为 `employees.md`，然后刷新页面。没有存储或尚未上传该文件时只能预览示例名单，录音和签到关闭。可访问 `/api/employees?details=1` 检查，返回 `preview` 字段表示尚未就绪。请在开放签到前完成名单配置。
+4. 连接空存储后，可以直接使用仓库自带名单开始签到。若需要覆盖名单，可将自定义名单上传到存储根目录并命名为 `employees.md`。未连接存储时可预览正式名单。可访问 `/api/employees?details=1` 检查，返回 `preview` 字段表示签到暂未开放。
+5. 若需要迁移已有签到记录和录音，可在本机设置环境变量 `BLOB_READ_WRITE_TOKEN`，执行 `npm run seed` 导入本机数据，或执行 `npm run seed -- 恢复目录` 导入备份快照。已有云端签到索引时导入会停止。
 
 应用没有内置登录。能访问部署地址的人可以查看名单、选择身份签到并播放录音。按活动范围设置部署访问权限。私有 Blob 只限制直接访问存储。不要把令牌放在前端代码、仓库或日志中。
 
 ## GitHub 备份与恢复
 
-`data-backup` 分支与 `main` 独立。`local/` 和 `cloud/` 区分本机与云端，打开对应目录即可看人数和进度。名单、签到明细和关联录音使用 age 加密，仓库只包含收件人公钥。请将本机 `~/.config/seeed-checkin/backup.agekey` 另存一份到安全位置。私钥丢失会导致备份无法解密，切勿提交私钥。换机可用 `BACKUP_IDENTITY` 指定私钥文件。
+`data-backup` 分支与 `main` 独立。`local/` 和 `cloud/` 区分本机与云端，打开对应目录即可看人数和进度。当前备份中的 `employees.md` 是明文名单。签到明细和录音使用 age 加密，仓库只包含收件人公钥。请将本机 `~/.config/seeed-checkin/backup.agekey` 另存一份到安全位置。私钥丢失会导致签到明细和录音无法解密，切勿提交私钥。换机可用 `BACKUP_IDENTITY` 指定私钥文件。
 
 - 本机在项目目录运行 `npm run backup` 推送当前完整快照。运行 `npm run restore` 可从 GitHub 恢复到新的 `restored-local-*` 文件夹，原有数据保持不变。
 - 云端在 GitHub 仓库 Settings → Secrets and variables → Actions 添加生产存储的 `BLOB_READ_WRITE_TOKEN`，允许 Actions 写入仓库。在 Actions → Back up check-ins 选择 `main` 手动运行一次。之后计划每 15 分钟检查一次，调度可能延迟。仅在数据变化时提交，已有录音复用原加密文件。无令牌时跳过备份。
@@ -38,7 +39,7 @@ npm start
 
 ## 名单与设备
 
-- 优先读取项目中的 `矽递科技人员名单.md`。解析三级标题及成员项目，遇到二级标题结束当前列表，跳过组织结构附录。备用格式为 `employees.md` 中的 `- ID | 姓名 | 部门`。
+- 仓库默认使用 `employees.md`。本地若有同目录的 `矽递科技人员名单.md`，则优先读取它。名单支持三级标题及成员列表，也支持 `- ID | 姓名 | 部门` 格式。原始组织层级保留在名单末尾的附录中。
 - 当前将 50 个具名组织作为小组，按 `roster.js` 的 `divisionGroups` 归入 10 个导航部门。附录中未公开的上级名称采用便于检索的分类，如「STU」「PMD」「SMG」。这些名称可在映射中修改，重启后生效。
 - 活动原始名单共 556 条部门成员记录，含 6 条兼属记录。现有 ID 由小组名和姓名生成，兼属人员在不同组仍有不同 ID。修改人员或小组名称会改变 ID。
 - Linux 服务端优先通过 `pactl` 和 `parec` 使用 PulseAudio 共享输入。系统默认麦克风排在首位，列表会排除扬声器监听源。没有可用的共享输入时回退到 ALSA 的 `arecord`。更改系统默认输入后，点击麦克风旁的刷新按钮。浏览器会优先恢复上次手动选择的设备。

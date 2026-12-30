@@ -226,9 +226,9 @@ async function sync() {
       const { employees, preview = '' } = Array.isArray(result) ? { employees: result } : result;
       if (preview) {
         $('sync').className = '';
-        $('sync').textContent = '示例名单';
+        $('sync').textContent = '名单预览';
         $('rosterNotice').hidden = false;
-        $('rosterNotice').textContent = '仅供预览，当前为示例名单。' + preview + '。';
+        $('rosterNotice').textContent = '签到暂未开放。' + preview + '。';
         if (preview === state.preview) return;
       }
       state.preview = preview;
@@ -249,7 +249,7 @@ async function sync() {
       phase('idle');
       if (preview) {
         $('attendanceTotal').textContent = employees.length;
-        $('attendance').setAttribute('aria-valuetext', '示例名单，签到未开放');
+        $('attendance').setAttribute('aria-valuetext', '名单已加载，签到未开放');
         return;
       }
       $('rosterNotice').hidden = true;

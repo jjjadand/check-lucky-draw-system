@@ -28,10 +28,9 @@ const storageNotice = '请为 Vercel 项目连接 Private Blob 并重新部署';
 async function getRoster() {
   if (!cloud) return { employees: readEmployees() };
   const roster = storageMissing ? null : await cloud.read('employees.md');
-  if (roster) return { employees: readEmployees(roster.data.toString()) };
   return {
-    employees: readEmployees(fs.readFileSync(path.join(__dirname, 'employees.md'), 'utf8')),
-    preview: storageMissing ? storageNotice : '请在 Private Blob 根目录上传正式名单 employees.md'
+    employees: readEmployees(roster ? roster.data.toString() : fs.readFileSync(path.join(ROOT, 'employees.md'), 'utf8')),
+    ...(storageMissing ? { preview: storageNotice } : {})
   };
 }
 async function getRows() {
