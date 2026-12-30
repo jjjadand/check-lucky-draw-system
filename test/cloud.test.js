@@ -59,16 +59,40 @@ test('Vercel uses browser capture, persisted scoring and playback', async t => {
   const employees = await (await api('/api/employees')).json();
   assert.equal(employees[0].id, 'A');
   assert.deepEqual(await (await roster()).json(), {employees});
-  const audio = Buffer.alloc(44 + 44100 * 2);
-  audio.write('RIFF'); audio.write('WAVEfmt ', 8); audio.writeUInt32LE(16, 16);
-  audio.writeUInt16LE(1, 20); audio.writeUInt16LE(1, 22); audio.writeUInt32LE(44100, 24);
-  audio.writeUInt16LE(16, 34); audio.write('data', 36); audio.writeUInt32LE(audio.length - 44, 40);
-  for (let i = 44; i < audio.length; i += 2) audio.writeInt16LE(i % 4 ? 9000 : -9000, i);
   const form = new FormData();
   form.set('employeeId', 'A'); form.set('station', '2');
-  form.set('audio', new Blob([audio], {type:'audio/wav'}), 'take.wav');
   const submit = () => fetch(url + '/api/checkins', {method:'POST', body:form});
-  assert.equal((await submit()).status, 201);
+  function setAudio(duration, signal) {
+    const rate = 48000;
+    const audio = Buffer.alloc(44 + rate * 2 * duration);
+    audio.write('RIFF'); audio.writeUInt32LE(audio.length - 8, 4);
+    audio.write('WAVEfmt ', 8); audio.writeUInt32LE(16, 16);
+    audio.writeUInt16LE(1, 20); audio.writeUInt16LE(1, 22); audio.writeUInt32LE(rate, 24);
+    audio.writeUInt32LE(rate * 2, 28); audio.writeUInt16LE(2, 32);
+    audio.writeUInt16LE(16, 34); audio.write('data', 36); audio.writeUInt32LE(audio.length - 44, 40);
+    for (let i = 0; i < rate * duration; i++) {
+      audio.writeInt16LE(Math.round(signal(i / rate) * 32767), 44 + i * 2);
+    }
+    form.set('audio', new Blob([audio], {type:'audio/wav'}), 'take.wav');
+  }
+  const tone = (t, hz) => Math.sin(2 * Math.PI * t * hz);
+  const varied = t => (.16 + .08 * tone(t, 2)) * tone(t, Math.floor(t * 2) % 2 ? 720 : 180);
+  for (const [duration, signal, code] of [
+    [1, varied, 'TOO_SHORT'],
+    [10, t => t < .4 ? varied(t) : 0, 'TOO_SHORT'],
+    [5, t => (.18 + .09 * tone(t, 3)) * tone(t, 330), 'MONOTONE']
+  ]) {
+    setAudio(duration, signal);
+    const response = await submit();
+    assert.equal(response.status, 422);
+    assert.equal((await response.json()).code, code);
+  }
+  assert.deepEqual(await (await api('/api/checkins')).json(), []);
+  setAudio(5, varied);
+  const accepted = await submit();
+  assert.equal(accepted.status, 201);
+  const {score} = await accepted.json();
+  assert.ok(score > 70 && score <= 100, `Expected a high ordinary score, got ${score}`);
   assert.equal((await submit()).status, 409);
   const [record] = await (await api('/api/checkins')).json();
   assert.equal(record.order, 1);

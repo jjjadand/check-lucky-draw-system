@@ -83,12 +83,17 @@ exit 1
   assert.equal(silent.status, 422);
   assert.match((await silent.json()).error, /静音/);
 
-  for (let i = 0; i < samples.length / 2; i++) {
-    samples.writeInt16LE(i % 2 ? 9000 : -9000, i * 2);
+  const varied = Buffer.alloc(44100 * 2 * 4);
+  let phase = 0;
+  for (let i = 0; i < varied.length / 2; i++) {
+    const seconds = i / 44100;
+    phase += 2 * Math.PI * (Math.floor(seconds * 2) % 2 ? 240 : 930) / 44100;
+    const amplitude = .12 + .08 * Math.sin(2 * Math.PI * 3 * seconds);
+    varied.writeInt16LE(Math.round(Math.sin(phase) * amplitude * 32767), i * 2);
   }
-  write('sample.pcm', samples);
+  write('sample.pcm', varied);
   const take = await (await record('usb')).json();
-  assert.equal(take.durationMs, 1000);
+  assert.equal(take.durationMs, 4000);
   const wav = Buffer.from(take.audioBase64, 'base64');
   assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
   const form = new FormData();
@@ -98,7 +103,7 @@ exit 1
   const result = await fetch(url + '/api/checkins', { method: 'POST', body: form });
   assert.equal(result.status, 201);
   const row = await result.json();
-  assert.ok(row.energy > 0 && row.rawScore >= 45);
+  assert.ok(row.score > 70 && row.score <= 100);
 
   if (haveAudio) {
     const spark = fs.readFileSync(path.resolve(__dirname, '../extras/Seeed-Spark-500.wav'));

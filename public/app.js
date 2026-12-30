@@ -371,7 +371,7 @@ function phase(next, error = '') {
   const ready = !!state.person;
   const view = {
     idle: ready
-      ? ['准备就绪', 'mic', '开始录音', '最长 15 秒，录完可以先试听']
+      ? ['准备就绪', 'mic', '开始录音', '至少发声 2 秒，试着变换音高或音色']
       : ['待录音', 'mic', '开始录音', '请先选择姓名，再点击麦克风录音'],
     starting: ['连接中', 'loader-circle', '正在连接', '正在打开麦克风…'],
     recording: ['录音中', 'square', '结束录音', '音量条会跟着声音跳动，满 15 秒自动结束'],
@@ -587,8 +587,7 @@ async function submit() {
   phase('sending');
   try {
     const form = new FormData();
-    const special = [66, 88, 100].includes(state.checkins.length + 1);
-    form.append('audio', special ? await addDuckSound(state.take) : state.take, 'voice.wav');
+    form.append('audio', state.take, 'voice.wav');
     form.append('employeeId', state.person.id);
     form.append('station', state.station);
     form.append('transform', ['stretch', 'reverse', 'echo'][Math.floor(Math.random() * 3)]);
@@ -606,16 +605,18 @@ async function submit() {
     );
     sync();
   } catch (error) {
-    if (error.code === 'LOW_SCORE') {
+    if (error.status === 422) {
       const name = state.person.name;
-      phase('idle', '请靠近麦克风，换个节奏再试一次');
+      phase('idle', error.message);
       $('recordButton').setAttribute('aria-label', '重新录音');
       $('mode').textContent = '请重录';
       showResult(
         'low',
         name,
         error.score,
-        '需要达到 ' + error.minimumScore + ' 分。靠近麦克风，再试一次吧！',
+        error.code === 'LOW_SCORE'
+          ? '需要达到 ' + error.minimumScore + ' 分。试着变换音高、音色和节奏。'
+          : error.message,
       );
     } else if (error.status === 409) {
       const name = state.person.name;
@@ -657,7 +658,7 @@ function stopAudio() {
   old.button.innerHTML = old.label;
   old.button.setAttribute('aria-label', old.name);
 }
-async function play(button, take, transform) {
+async function play(button, take, transform, special = null) {
   const active = player?.button === button;
   stopAudio();
   if (active) return;
@@ -671,11 +672,14 @@ async function play(button, take, transform) {
   try {
     const ctx = context();
     await ctx.resume();
-    const data =
-      typeof take === 'string'
-        ? await (await fetch('/audio/' + encodeURIComponent(take))).arrayBuffer()
-        : await take.arrayBuffer();
-    const decoded = await ctx.decodeAudioData(data);
+    const recording = typeof take === 'string'
+      ? await fetch('/audio/' + encodeURIComponent(take)).then(response => {
+          if (!response.ok) throw new Error('音频读取失败');
+          return response.blob();
+        })
+      : take;
+    const playback = special ? await addDuckSound(recording) : recording;
+    const decoded = await ctx.decodeAudioData(await playback.arrayBuffer());
     if (current !== player) return;
     if (transform === 'reverse') {
       for (let i = 0; i < decoded.numberOfChannels; i++) decoded.getChannelData(i).reverse();
@@ -743,7 +747,7 @@ $('leaderboard').onclick = (e) => {
   const button = e.target.closest('button');
   if (!button) return;
   const row = state.checkins.find((r) => r.id === button.dataset.id);
-  if (row) play(button, row.filename, row.transform);
+  if (row) play(button, row.filename, row.transform, row.activeDurationMs ? row.special : null);
 };
 $('openBoard').onclick = () => {
   renderBoard();

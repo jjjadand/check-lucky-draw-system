@@ -11,6 +11,8 @@ const UPLOAD_DIR = path.join(ROOT, 'uploads');
 const DATA_DIR = path.join(ROOT, 'data');
 const CHECKINS_FILE = path.join(DATA_DIR, 'checkins.json');
 const MINIMUM_SCORE = Number(process.env.MINIMUM_SCORE || 45);
+const MIN_ACTIVE_MS = 2000;
+const MAX_RECORDING_MS = 15000;
 const onVercel = process.env.VERCEL === '1' || !!process.env.VERCEL_ENV;
 const cloud = onVercel ? require('./cloud')() : null;
 if (!cloud) for (const dir of [UPLOAD_DIR, DATA_DIR]) fs.mkdirSync(dir, { recursive: true });
@@ -49,14 +51,13 @@ function scoreInput(v) {
   return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0;
 }
 function calculateScore(input) {
-  const energy = scoreInput(input.energy);
-  const frequency = scoreInput(input.frequencyVariation);
-  const timbre = scoreInput(input.timbreComplexity);
-  const activeRatio = scoreInput(input.activeRatio);
-  const duration = Math.max(0, Math.min(1, Number(input.durationMs || 0) / 15000));
-  // Energy, movement and timbre make up the musicality score. A short take still gets credit.
-  const raw = (energy * 0.30 + frequency * 0.25 + timbre * 0.25 + activeRatio * 0.15 + duration * 0.05) * 100;
-  return Math.round(raw * 10) / 10;
+  const { energy, frequencyVariation, timbreComplexity, dynamics, activeDurationMs } = input;
+  const movement = Math.max(frequencyVariation, timbreComplexity);
+  const both = Math.min(frequencyVariation, timbreComplexity);
+  const duration = scoreInput((activeDurationMs - MIN_ACTIVE_MS) / 4000);
+  // Duration and variety have already passed the quality checks.
+  const quality = 0.50 * movement + 0.15 * both + 0.18 * dynamics + 0.12 * energy + 0.05 * duration;
+  return Math.round((45 + 55 * quality) * 10) / 10;
 }
 function applyScoreCap(rows) {
   const pool = rows.reduce((sum, row) => sum + Number(row.rawScore || 0), 0);
@@ -115,11 +116,34 @@ function localAudioDevices() {
 }
 function parseWav(buffer) {
   if (buffer.length < 44 || buffer.toString('ascii', 0, 4) !== 'RIFF' || buffer.toString('ascii', 8, 12) !== 'WAVE') return null;
-  let offset = 12; let dataStart = -1; let dataSize = 0; let sampleRate = 44100; let channels = 1; let bits = 16;
-  while (offset + 8 <= buffer.length) { const id = buffer.toString('ascii', offset, offset + 4); const size = buffer.readUInt32LE(offset + 4); if (id === 'fmt ') { channels = buffer.readUInt16LE(offset + 10); sampleRate = buffer.readUInt32LE(offset + 12); bits = buffer.readUInt16LE(offset + 22); } if (id === 'data') { dataStart = offset + 8; dataSize = Math.min(size, buffer.length - dataStart); break; } offset += 8 + size + (size % 2); }
-  if (dataStart < 0 || bits !== 16) return null;
-  const totalFrames = Math.floor(dataSize / (channels * 2)); const samples = new Float32Array(totalFrames); for (let i = 0; i < totalFrames; i++) { let sum = 0; for (let ch = 0; ch < channels; ch++) sum += buffer.readInt16LE(dataStart + (i * channels + ch) * 2) / 32768; samples[i] = sum / channels; }
-  return { samples, sampleRate, channels };
+  let format;
+  let data;
+  for (let offset = 12; offset + 8 <= buffer.length;) {
+    const id = buffer.toString('ascii', offset, offset + 4);
+    const size = buffer.readUInt32LE(offset + 4);
+    const start = offset + 8;
+    if (start + size > buffer.length) return null;
+    if (id === 'fmt ') {
+      if (size < 16 || buffer.readUInt16LE(start) !== 1 || buffer.readUInt16LE(start + 14) !== 16) return null;
+      format = { channels: buffer.readUInt16LE(start + 2), sampleRate: buffer.readUInt32LE(start + 4) };
+    } else if (id === 'data') {
+      data = buffer.subarray(start, start + size);
+    }
+    if (format && data) break;
+    offset = start + size + (size % 2);
+  }
+  if (!format || !data) return null;
+  const { channels, sampleRate } = format;
+  const frameBytes = channels * 2;
+  if (channels < 1 || channels > 8 || sampleRate < 8000 || sampleRate > 192000 || data.length % frameBytes) return null;
+  const sampleCount = Math.min(data.length / frameBytes, sampleRate * MAX_RECORDING_MS / 1000);
+  const samples = new Float32Array(sampleCount);
+  for (let i = 0; i < samples.length; i++) {
+    let sum = 0;
+    for (let ch = 0; ch < channels; ch++) sum += data.readInt16LE(i * frameBytes + ch * 2);
+    samples[i] = sum / (channels * 32768);
+  }
+  return { samples, sampleRate };
 }
 function makeWav(samples, sampleRate) { const bytes = Buffer.alloc(44 + samples.length * 2); bytes.write('RIFF', 0); bytes.writeUInt32LE(bytes.length - 8, 4); bytes.write('WAVE', 8); bytes.write('fmt ', 12); bytes.writeUInt32LE(16, 16); bytes.writeUInt16LE(1, 20); bytes.writeUInt16LE(1, 22); bytes.writeUInt32LE(sampleRate, 24); bytes.writeUInt32LE(sampleRate * 2, 28); bytes.writeUInt16LE(2, 32); bytes.writeUInt16LE(16, 34); bytes.write('data', 36); bytes.writeUInt32LE(samples.length * 2, 40); for (let i = 0; i < samples.length; i++) bytes.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(samples[i] * 32767))), 44 + i * 2); return bytes; }
 function pcmToWav(buffer, sampleRate = 44100) { const samples = new Float32Array(Math.floor(buffer.length / 2)); for (let i = 0; i < samples.length; i++) samples[i] = buffer.readInt16LE(i * 2) / 32768; return makeWav(samples, sampleRate); }
@@ -174,15 +198,81 @@ function matchesSpark(samples, rate) {
   }
   return false;
 }
+function percentile(sorted, fraction) {
+  return sorted[Math.floor((sorted.length - 1) * fraction)];
+}
+
 function analyzeWavAudio(buffer) {
-  const wav = parseWav(buffer); if (!wav) return null; const { samples, sampleRate } = wav; const frame = Math.max(256, Math.floor(sampleRate * .025)); const hop = Math.floor(frame / 2); const rms = []; const zcr = [];
-  for (let i = 0; i + frame < samples.length; i += hop) { let power = 0; let crossings = 0; for (let j = 0; j < frame; j++) { const sample = samples[i + j]; power += sample * sample; if (j && (sample >= 0) !== (samples[i + j - 1] >= 0)) crossings++; } rms.push(Math.sqrt(power / frame)); zcr.push(crossings / frame); }
-  const peak = Math.max(...rms, .001); const threshold = Math.max(.012, peak * .16); const active = rms.map(value => value > threshold); let first = active.findIndex(Boolean); let last = active.length - 1 - [...active].reverse().findIndex(Boolean); if (first < 0) { first = 0; last = Math.max(0, rms.length - 1); }
-  const activeValues = rms.filter((_, index) => active[index]); const avg = activeValues.reduce((a, b) => a + b, 0) / (activeValues.length || 1); const variation = zcr.slice(first, last + 1); const zMean = variation.reduce((a, b) => a + b, 0) / (variation.length || 1); const zVar = Math.sqrt(variation.reduce((a, b) => a + (b - zMean) ** 2, 0) / (variation.length || 1)); const pad = Math.floor(sampleRate * .08); const start = Math.max(0, first * hop - pad); const end = Math.min(samples.length, (last + 1) * hop + pad); const trimmed = samples.slice(start, end);
-  // A lightweight backend noise gate. It removes quiet samples while retaining musical transients.
-  const highAlpha = 1 / (1 + 2 * Math.PI * 90 / sampleRate); const lowAlpha = 1 / (1 + (2 * Math.PI * 9200 / sampleRate) ** -1); let highState = 0; let previous = 0; let lowState = 0;
-  for (let i = 0; i < trimmed.length; i++) { const high = highAlpha * (highState + trimmed[i] - previous); previous = trimmed[i]; highState = high; lowState += lowAlpha * (high - lowState); trimmed[i] = Math.abs(lowState) < threshold * .45 ? lowState * .12 : lowState; }
-  return { melodyBonus: matchesSpark(samples, sampleRate), buffer: makeWav(trimmed, sampleRate), durationMs: Math.min(15000, trimmed.length / sampleRate * 1000), energy: Math.min(1, avg * 7), frequencyVariation: Math.min(1, zVar * 28 + zMean * 1.5), timbreComplexity: Math.min(1, (peak / Math.max(avg, .001) - 1) / 7 + zMean * 2), activeRatio: active.filter(Boolean).length / Math.max(1, active.length) };
+  const wav = parseWav(buffer);
+  if (!wav) return null;
+  const { samples, sampleRate } = wav;
+  const frameSize = Math.round(sampleRate * .05);
+  const frames = [];
+  const highPass = Math.exp(-2 * Math.PI * 70 / sampleRate);
+  const filters = [350, 1500, 3200].map(hz => 1 - Math.exp(-2 * Math.PI * hz / sampleRate));
+  const lowPassStates = [0, 0, 0];
+  const filtered = new Float32Array(samples.length);
+  const smooth = 1 - Math.exp(-2 * Math.PI * 9200 / sampleRate);
+  let high = 0;
+  let low = 0;
+  let previous = 0;
+
+  for (let start = 0; start < samples.length; start += frameSize) {
+    const end = Math.min(start + frameSize, samples.length);
+    const bandPowers = [0, 0, 0];
+    let power = 0;
+    for (let i = start; i < end; i++) {
+      high = highPass * (high + samples[i] - previous);
+      previous = samples[i];
+      low += smooth * (high - low);
+      filtered[i] = low;
+      power += low * low;
+      for (let band = 0; band < filters.length; band++) {
+        lowPassStates[band] += filters[band] * (low - lowPassStates[band]);
+        bandPowers[band] += lowPassStates[band] ** 2;
+      }
+    }
+    frames.push({
+      start, end,
+      rms: Math.sqrt(power / (end - start)),
+      bands: bandPowers.map(value => Math.sqrt(value / Math.max(power, 1e-10)))
+    });
+  }
+
+  const levels = frames.map(frame => frame.rms).sort((a, b) => a - b);
+  const threshold = Math.max(.008, (percentile(levels, .9) || 0) * .16);
+  const active = frames.filter(frame => frame.rms > threshold);
+  const activeSamples = active.reduce((count, frame) => count + frame.end - frame.start, 0);
+  const activeDurationMs = activeSamples * 1000 / sampleRate;
+  if (activeDurationMs < MIN_ACTIVE_MS) return { activeDurationMs };
+
+  // Compare relative band levels across audible frames. Percentiles ignore isolated clicks and outliers.
+  const bandRanges = filters.map((_, band) => {
+    const values = active.map(frame => frame.bands[band]).sort((a, b) => a - b);
+    return percentile(values, .9) - percentile(values, .1);
+  });
+  const activeLevels = active.map(frame => frame.rms).sort((a, b) => a - b);
+  const softLevel = percentile(activeLevels, .1);
+  const loudLevel = percentile(activeLevels, .9);
+  const start = Math.max(0, active[0].start - Math.round(sampleRate * .08));
+  const end = Math.min(samples.length, active.at(-1).end + Math.round(sampleRate * .08));
+  const trimmed = filtered.subarray(start, end);
+  for (let i = 0; i < trimmed.length; i++) {
+    if (Math.abs(trimmed[i]) < threshold * .45) trimmed[i] *= .12;
+  }
+
+  return {
+    buffer: makeWav(trimmed, sampleRate),
+    activeDurationMs,
+    durationMs: trimmed.length * 1000 / sampleRate,
+    activeRatio: activeSamples / samples.length,
+    energy: scoreInput(loudLevel / .095),
+    frequencyVariation: scoreInput(bandRanges[0] / .27),
+    timbreComplexity: scoreInput(Math.max(bandRanges[1], bandRanges[2]) / .20),
+    dynamics: scoreInput(20 * Math.log10(loudLevel / softLevel) / 11),
+    monotone: Math.max(...bandRanges) < .075,
+    melodyBonus: matchesSpark(samples, sampleRate)
+  };
 }
 
 const route = handler => (req, res, next) => handler(req, res).catch(next);
@@ -333,25 +423,30 @@ app.post('/api/checkins', upload.single('audio'), async (req, res) => {
     if (![1, 2, 3, 4].includes(station)) return res.status(400).json({ error: '无效的签到台' });
     if (!req.file) return res.status(400).json({ error: '缺少录音文件' });
 
-    const id = crypto.randomUUID();
-    const backendAnalysis = req.file.mimetype === 'audio/wav' ? analyzeWavAudio(req.file.buffer) : null;
-    const storedBuffer = backendAnalysis?.buffer || req.file.buffer;
-    const extension = (req.file.mimetype || '').includes('wav') ? 'wav' : 'webm';
-    const filename = `${id}.${extension}`;
-    if (cloud && !backendAnalysis) return res.status(400).json({ error: '需要有效的 WAV 录音' });
-    const metrics = backendAnalysis || req.body;
-    const melodyBonus = backendAnalysis?.melodyBonus === true;
+    const metrics = analyzeWavAudio(req.file.buffer);
+    if (!metrics) return res.status(422).json({ error: '录音格式无效，请重新录制', code: 'INVALID_AUDIO' });
+    if (metrics.activeDurationMs < MIN_ACTIVE_MS) {
+      return res.status(422).json({
+        error: `有效声音不足 ${MIN_ACTIVE_MS / 1000} 秒，请持续发声后再结束录音`,
+        code: 'TOO_SHORT'
+      });
+    }
+    const { melodyBonus } = metrics;
+    if (metrics.monotone && !melodyBonus) {
+      return res.status(422).json({ error: '声音变化太少，请试着改变音高、音色或换几种发声方式', code: 'MONOTONE' });
+    }
     const rawScore = melodyBonus ? 500 : calculateScore(metrics);
     if (rawScore < MINIMUM_SCORE) return res.status(422).json({ error: `声音丰富度不足（${rawScore.toFixed(1)} 分），请重新录制`, code: 'LOW_SCORE', score: rawScore, minimumScore: MINIMUM_SCORE });
+    const id = crypto.randomUUID();
     const row = {
       id, employeeId: employee.id, employeeName: employee.name, station,
-      filename, mimeType: req.file.mimetype || 'audio/webm',
-      durationMs: Math.min(15000, Number(metrics.durationMs || 0)),
-      energy: scoreInput(metrics.energy), frequencyVariation: scoreInput(metrics.frequencyVariation),
-      timbreComplexity: scoreInput(metrics.timbreComplexity), activeRatio: scoreInput(metrics.activeRatio),
+      filename: `${id}.wav`, mimeType: 'audio/wav',
+      durationMs: metrics.durationMs, activeDurationMs: metrics.activeDurationMs,
+      energy: metrics.energy, frequencyVariation: metrics.frequencyVariation,
+      timbreComplexity: metrics.timbreComplexity, activeRatio: metrics.activeRatio, dynamics: metrics.dynamics,
       transform: req.body.transform || 'echo', rawScore, melodyBonus, createdAt: new Date().toISOString()
     };
-    const rows = cloud ? await cloud.append(row, storedBuffer) : appendLocal(row, storedBuffer);
+    const rows = cloud ? await cloud.append(row, metrics.buffer) : appendLocal(row, metrics.buffer);
     if (!rows) return res.status(409).json({ error: '此人员已经完成签到' });
     for (const listener of checkinListeners) listener.write(`data: ${rows.length}\n\n`);
     const scored = applyScoreCap(rows).find(item => item.id === id);
